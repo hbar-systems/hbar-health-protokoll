@@ -1,0 +1,40 @@
+# hbar.health — Protokoll — brain-app manifest
+#
+# The AI-request audit (v1). Shows every AI request the brain served: time, which
+# tool asked, which model answered, and the query snippet. "Sie sehen jede
+# KI-Anfrage." A real, practice-wide, server-side log — not a per-browser toy.
+#
+# Reads the brain's /audit/ai endpoint via the same-origin UI proxy
+# (/api/bf/audit/ai). Server-side logging is written in the brain's /chat/rag
+# handler to /app/extensions/brain/ai_audit.jsonl (persisted). No model call,
+# no patient content beyond a 200-char query snippet.
+#
+# Schema: registry/schema/brain/app.schema.json (in hbar.world)
+# Created: 2026-07-08
+
+dialect: brain-app/v1
+id: hbar-health-protokoll
+name: Protokoll
+version: 0.1.0
+description: Prüfprotokoll aller KI-Anfragen — Zeit, Werkzeug, Modell und Anfrage. Praxisweit und serverseitig protokolliert. Sie sehen jede KI-Anfrage.
+license: AGPL-3.0
+
+author:
+  name: hbar
+  url: https://hbar.systems
+  contact: hello@hbar.systems
+
+repo: https://github.com/hbar-systems/hbar-health-protokoll
+
+tab:
+  label: Protokoll
+  route: /protokoll
+  order: 38
+
+entries:
+  ui_bundle: dist/
+
+# No bridge permissions — reads the audit via the same-origin /api/bf proxy.
+
+engines:
+  brainfoundry-nous: ">=0.8.4"
