@@ -9,6 +9,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { type Theme, getStoredTheme, storeTheme, colors } from "./theme";
+import { type Lang, type Strings, getStoredLang, storeLang, t } from "./i18n";
 import "./styles.css";
 
 interface Entry {
@@ -21,20 +22,9 @@ interface Entry {
   session_id?: string | null;
 }
 
-// Friendly names for the app ids the audit records as "source".
-const SOURCE_NAMES: Record<string, string> = {
-  "hbar-health-arztbrief": "Arztbrief",
-  "hbar-health-letter-ingestion": "Eingangspost",
-  "hbar-health-praxiswissen": "Praxis-Wissen",
-  "hbar-health-patientenbrief": "Patientenbrief",
-  "hbar-health-medikationsabgleich": "Medikationsabgleich",
-  "hbar-health-abrechnung": "Abrechnung",
-  chat: "Konsil / Chat",
-};
-
-function sourceName(s?: string): string {
-  if (!s) return "—";
-  return SOURCE_NAMES[s] || s;
+function sourceName(s: string | undefined, str: Strings): string {
+  if (!s) return str.dash;
+  return str.sources[s] || s;
 }
 
 function formatTs(ts?: string): string {
@@ -48,9 +38,11 @@ function formatTs(ts?: string): string {
 
 function App() {
   const [theme, setTheme] = useState<Theme>(getStoredTheme);
+  const [lang, setLang] = useState<Lang>(getStoredLang);
   const c = colors(theme);
+  const s = t(lang);
   const [entries, setEntries] = useState<Entry[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [errored, setErrored] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const toggleTheme = () => {
@@ -59,18 +51,22 @@ function App() {
     storeTheme(next);
   };
 
+  const toggleLang = () => {
+    const next: Lang = lang === "de" ? "en" : "de";
+    setLang(next);
+    storeLang(next);
+  };
+
   const load = async () => {
     setLoading(true);
-    setError(null);
+    setErrored(false);
     try {
       const r = await fetch("/api/bf/audit/ai?limit=200", { headers: { Accept: "application/json" } });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const d = await r.json();
       setEntries(Array.isArray(d.entries) ? d.entries : []);
     } catch (e) {
-      setError(
-        "Protokoll konnte nicht geladen werden. Es ist nur innerhalb des Praxis-Brains verfügbar."
-      );
+      setErrored(true);
       setEntries([]);
     } finally {
       setLoading(false);
@@ -106,7 +102,10 @@ function App() {
           <span style={{ fontSize: "0.9rem", fontWeight: 700, color: c.brand, letterSpacing: "0.04em" }}>hbar.health · Protokoll</span>
           <div style={{ display: "flex", gap: "0.4rem" }}>
             <button type="button" onClick={load} style={{ padding: "0.2rem 0.6rem", fontSize: "0.75rem", fontWeight: 600, border: `1px solid ${c.border}`, borderRadius: 4, background: c.card, color: c.text, cursor: "pointer" }}>
-              {loading ? "Lädt…" : "Aktualisieren"}
+              {loading ? s.loading : s.refresh}
+            </button>
+            <button type="button" onClick={toggleLang} style={{ padding: "0.2rem 0.55rem", fontSize: "0.75rem", fontWeight: 600, border: `1px solid ${c.border}`, borderRadius: 4, background: "transparent", color: c.muted, cursor: "pointer" }}>
+              {lang === "de" ? "DE → EN" : "EN → DE"}
             </button>
             <button type="button" onClick={toggleTheme} style={{ padding: "0.2rem 0.55rem", fontSize: "0.75rem", fontWeight: 600, border: `1px solid ${c.border}`, borderRadius: 4, background: "transparent", color: c.muted, cursor: "pointer" }}>
               {theme === "light" ? "☀ → ☾" : "☾ → ☀"}
@@ -115,18 +114,18 @@ function App() {
         </nav>
 
         <p style={{ color: c.muted, fontSize: "0.9rem", lineHeight: 1.55, margin: "0 0 1.25rem 0" }}>
-          Jede KI-Anfrage wird protokolliert — Zeitpunkt, Werkzeug, Modell und die Anfrage. Serverseitig auf Ihrem Praxis-Server, praxisweit. Sie sehen jede Anfrage.
+          {s.subtitle}
         </p>
 
-        {error && (
+        {errored && (
           <div style={{ padding: "0.85rem 1rem", background: c.overdueBg, borderLeft: `4px solid ${c.overdueText}`, borderRadius: 8, color: c.text, fontSize: "0.9rem" }}>
-            {error}
+            {s.errorLoad}
           </div>
         )}
 
-        {entries && entries.length === 0 && !error && (
+        {entries && entries.length === 0 && !errored && (
           <div style={{ padding: "1rem 1.1rem", background: c.card, border: `1px solid ${c.border}`, borderRadius: 10, color: c.muted, fontSize: "0.9rem" }}>
-            Noch keine KI-Anfragen protokolliert. Nutzen Sie ein Werkzeug (z. B. Eingangspost), dann erscheint hier der Eintrag.
+            {s.empty}
           </div>
         )}
 
@@ -135,19 +134,19 @@ function App() {
             <table>
               <thead>
                 <tr>
-                  <th style={th}>Zeitpunkt</th>
-                  <th style={th}>Werkzeug</th>
-                  <th style={th}>Modell</th>
-                  <th style={th}>Anfrage</th>
+                  <th style={th}>{s.colTime}</th>
+                  <th style={th}>{s.colTool}</th>
+                  <th style={th}>{s.colModel}</th>
+                  <th style={th}>{s.colQuery}</th>
                 </tr>
               </thead>
               <tbody>
                 {entries.map((e, i) => (
                   <tr key={i}>
                     <td style={{ ...td, whiteSpace: "nowrap", color: c.muted }}>{formatTs(e.ts)}</td>
-                    <td style={{ ...td, fontWeight: 600 }}>{sourceName(e.source)}</td>
-                    <td style={{ ...td, color: c.muted, whiteSpace: "nowrap" }}>{e.model || "—"}</td>
-                    <td style={{ ...td, color: c.muted, maxWidth: 340 }}>{e.query || "—"}</td>
+                    <td style={{ ...td, fontWeight: 600 }}>{sourceName(e.source, s)}</td>
+                    <td style={{ ...td, color: c.muted, whiteSpace: "nowrap" }}>{e.model || s.dash}</td>
+                    <td style={{ ...td, color: c.muted, maxWidth: 340 }}>{e.query || s.dash}</td>
                   </tr>
                 ))}
               </tbody>
@@ -156,7 +155,7 @@ function App() {
         )}
 
         <p style={{ fontSize: "0.75rem", color: c.muted, marginTop: "1.5rem", lineHeight: 1.55 }}>
-          Protokolliert werden Zeit, Werkzeug, Modell und ein Ausschnitt der Anfrage (max. 200 Zeichen) — nichts verlässt den Praxis-Server. Version 1: praxisweites Prüfprotokoll.
+          {s.footer}
         </p>
       </div>
     </div>

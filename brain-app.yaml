@@ -15,7 +15,7 @@
 dialect: brain-app/v1
 id: hbar-health-protokoll
 name: Protokoll
-version: 0.1.0
+version: 0.1.1
 description: Prüfprotokoll aller KI-Anfragen — Zeit, Werkzeug, Modell und Anfrage. Praxisweit und serverseitig protokolliert. Sie sehen jede KI-Anfrage.
 license: AGPL-3.0
 
